@@ -5,11 +5,11 @@ aPackageInfo = [
 	:developer = "ysdragon",
 	:email = "youssefelkholey@gmail.com",
 	:license = "MIT",
-	:version = "1.3.1",
+	:version = "1.4.0",
 	:ringversion = "1.27",
 	:versions = 	[
 		[
-			:version = "1.3.1",
+			:version = "1.4.0",
 			:branch = "master"
 		],
 		[
