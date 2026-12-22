@@ -11,6 +11,7 @@
 #include "glaze/json/ndjson.hpp"
 #include "glaze/json/patch.hpp"
 #include "glaze/toml.hpp"
+#include "glaze/version.hpp"
 
 extern "C"
 {
@@ -23,8 +24,6 @@ extern "C"
 #include <fstream>
 #include <sstream>
 #include <string>
-
-static constexpr const char *GLAZE_VERSION_STRING = "9.1.0";
 
 #define IS_JSON_EMPTY_OBJECT(pList)                                                                                    \
 	(ring_list_getsize(pList) == 1 && ring_list_isstring(pList, 1) &&                                                  \
@@ -293,7 +292,10 @@ RING_FUNC(ring_json_encode)
 
 RING_FUNC(ring_json_version)
 {
-	RING_API_RETSTRING(GLAZE_VERSION_STRING);
+	const std::string version = std::to_string(static_cast<unsigned>(glz::version.major)) + "." +
+	                            std::to_string(static_cast<unsigned>(glz::version.minor)) + "." +
+	                            std::to_string(static_cast<unsigned>(glz::version.patch));
+	RING_API_RETSTRING(version.c_str());
 }
 
 RING_FUNC(ring_json_true)
