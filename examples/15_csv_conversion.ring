@@ -13,6 +13,27 @@ Charlie,35,Chicago,true"
 ? csv
 ? ""
 
+# Quoted fields: commas, escaped quotes ("") and embedded newlines
+quotedCsv = "name,note" + nl
+quotedCsv += 'Alice,"He said ""hi"""' + nl
+quotedCsv += 'Bob,"Hello, world"' + nl
+quotedCsv += 'Carol,"Line one' + nl + 'Line two"' + nl
+
+? "CSV with quoted fields:"
+? quotedCsv
+
+quotedJson = csv_to_json(quotedCsv)
+? "Output JSON:"
+? json_prettify(quotedJson)
+? ""
+
+parsedRows = json_decode(quotedJson)
+? "Parsed rows: " + len(parsedRows)
+for row in parsedRows
+    ? "  - " + row[:name] + ": " + row[:note]
+next
+? ""
+
 json = csv_to_json(csv)
 ? "Output JSON:"
 ? json_prettify(json)

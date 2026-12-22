@@ -32,6 +32,33 @@ restored_cbor = cbor_to_json(cbor)
 ? "Restored from CBOR: " + restored_cbor
 ? ""
 
+# Convert to JSONB (SQLite binary JSON)
+? "=== JSONB Format ==="
+jsonb = json_to_jsonb(json)
+? "JSONB size: " + len(jsonb) + " bytes"
+
+# Convert back
+restored_jsonb = jsonb_to_json(jsonb)
+? "Restored from JSONB: " + restored_jsonb
+? ""
+
+# Convert to MessagePack
+? "=== MessagePack Format ==="
+msgpack = json_to_msgpack(json)
+? "MessagePack size: " + len(msgpack) + " bytes"
+
+# Convert back
+restored_msgpack = msgpack_to_json(msgpack)
+? "Restored from MessagePack: " + restored_msgpack
+? ""
+
+# BSON decoding (there is no json_to_bson helper)
+? "=== BSON Format ==="
+bson = base64_decode("GwAAAAJuYW1lAAUAAABUZXN0ABBhAAEAAAAA")
+? "BSON size: " + len(bson) + " bytes"
+? "Decoded BSON: " + bson_to_json(bson)
+? ""
+
 # Larger example to show compression benefits
 ? "=== Larger Data Example ==="
 largeJson = '{"records": ['

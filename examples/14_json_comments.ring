@@ -46,4 +46,36 @@ jsonc3 = '{
 ? json_prettify(json_strip_comments(jsonc3))
 ? ""
 
+? "--- json_validc() ---"
+? "Valid JSONC: " + json_validc(jsonc1)
+? "Trailing comma (invalid): " + json_validc('{"a": 1,}')
+? ""
+
+? "--- json_decodec() ---"
+decoded = json_decodec(jsonc1)
+? "Name: " + decoded[:name]
+? "Version: " + decoded[:version]
+? ""
+
+? "--- json_minifyc() ---"
+jsoncCompact = '{
+    // Line comments are removed
+    "name": "MyApp",
+    /* Block comments are preserved */
+    "version": "1.0"
+}'
+? "Input:"
+? jsoncCompact
+? ""
+? "Minified:"
+? json_minifyc(jsoncCompact)
+? ""
+
+? "--- json_prettifyc() ---"
+jsoncOneLine = '{"name":"MyApp",/* keep */"version":"1.0"}'
+? "Input: " + jsoncOneLine
+? "Pretty JSONC:"
+? json_prettifyc(jsoncOneLine)
+? ""
+
 ? "Done!"

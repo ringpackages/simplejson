@@ -46,6 +46,7 @@ aPackageInfo = [
 		"examples/15_csv_conversion.ring",
 		"examples/16_toml_conversion.ring",
         "examples/17_json_booleans.ring",
+		"examples/18_yaml_conversion.ring",
 		"LICENSE",
 		"README.md",
 		"src/ring_simplejson.cpp",
