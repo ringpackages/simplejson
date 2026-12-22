@@ -6,34 +6,44 @@ on:
     types:
       - completed
     branches: [master]
-  
+
   push:
     branches: [master]
     paths:
-      - '**.ring'
+      - '**/*.ring'
       - 'tests/**'
       - 'examples/**'
   pull_request:
     paths:
-      - '**.ring'
+      - '**/*.ring'
       - 'tests/**'
       - 'examples/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   test:
     if: |
-      github.event_name != 'workflow_run' || 
-      github.event.workflow_run.conclusion == 'success'
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.conclusion == 'success')
     strategy:
+      fail-fast: false
       matrix:
-        os: [ubuntu-latest, ubuntu-24.04-arm]
+        os: [ubuntu-24.04, ubuntu-24.04-arm]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     steps:
-    - uses: actions/checkout@v6
-      with:
-        submodules: recursive
+    - name: Checkout ring-simplejson
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
     - name: Run tests
-      uses: ysdragon/ring-action@v1
+      uses: ysdragon/ring-action@fd9a1491663f490ff75285410cc6efd2a397633f # v1.3.6
       with:
         file: "tests/simplejson_test.ring"

@@ -7,11 +7,15 @@ on:
         required: true
         type: string
 
+permissions:
+  contents: read
+
 jobs:
   build:
-    runs-on: windows-latest
-
+    runs-on: windows-2025
+    timeout-minutes: 60
     strategy:
+      fail-fast: false
       matrix:
         include:
         - arch: Win32
@@ -23,12 +27,12 @@ jobs:
 
     steps:
     - name: Checkout ring-simplejson
-      uses: actions/checkout@v6
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         submodules: recursive
 
     - name: Clone Ring Language
-      uses: actions/checkout@v6
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         repository: ringpackages/ringsrc
         path: ring
@@ -57,7 +61,9 @@ jobs:
         cmake --build . --config Release
 
     - name: Upload artifacts
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: ring-simplejson-windows-${{ matrix.arch_name }}
         path: lib
+        if-no-files-found: error
+        retention-days: 7

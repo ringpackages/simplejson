@@ -7,27 +7,32 @@ on:
         required: true
         type: string
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
     strategy:
+      fail-fast: false
       matrix:
         include:
         - os: macos-15-intel
           arch: amd64
           name: macos-amd64
-        - os: macos-latest
+        - os: macos-26
           arch: arm64
           name: macos-arm64
 
     steps:
     - name: Checkout ring-simplejson
-      uses: actions/checkout@v6
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         submodules: recursive
 
     - name: Clone Ring Language
-      uses: actions/checkout@v6
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         repository: ringpackages/ringsrc
         path: ring
@@ -40,7 +45,7 @@ jobs:
         make install
 
     - name: Set RING environment variable
-      run: echo "RING=$(pwd)/ring" >> $GITHUB_ENV
+      run: echo "RING=$(pwd)/ring" >> "$GITHUB_ENV"
 
     - name: Build ring-simplejson lib
       run: |
@@ -50,7 +55,9 @@ jobs:
         make
 
     - name: Upload artifacts
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: ring-simplejson-${{ matrix.name }}
         path: lib
+        if-no-files-found: error
+        retention-days: 7
