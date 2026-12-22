@@ -26,9 +26,9 @@
 -   🌍 **Cross-Platform**: Windows, Linux, macOS, and FreeBSD
 -   📝 **Parse & Generate**: Encode/decode JSON with pretty print support
 -   🔧 **Manipulation**: Merge, query, validate, compare JSON documents
--   🔀 **Format Conversion**: CSV, TOML, BEVE, CBOR, NDJSON, Base64
+-   🔀 **Format Conversion**: CSV, TOML, BEVE, CBOR, JSONB, MessagePack, YAML, BSON, NDJSON, Base64
 -   📋 **RFC Support**: JSON Pointer, JSON Patch, JSON Merge Patch
--   💬 **JSONC**: Parse JSON with comments
+-   💬 **JSONC**: Parse, validate, minify, and prettify JSON with comments
 
 ## 📋 Prerequisites
 
@@ -499,6 +499,106 @@ restored = cbor_to_json(cbor)
 ? restored  # Output: {"array":[1,2,3],"test":123}
 ```
 
+### `json_to_jsonb(jsonString)`
+
+Converts a JSON string to SQLite JSONB binary format.
+
+-   **Parameters:**
+    -   `jsonString` (string): A valid JSON string
+-   **Returns:** Binary JSONB data as a string
+
+```ring
+json = '{"name": "Alice", "age": 30}'
+jsonb = json_to_jsonb(json)
+? len(jsonb)  # Binary data length
+```
+
+### `jsonb_to_json(jsonbData)`
+
+Converts SQLite JSONB binary data back to a JSON string.
+
+-   **Parameters:**
+    -   `jsonbData` (string): JSONB binary data
+-   **Returns:** A JSON string
+
+```ring
+json = '{"name": "Alice", "age": 30}'
+jsonb = json_to_jsonb(json)
+restored = jsonb_to_json(jsonb)
+? restored  # Output: {"name":"Alice","age":30}
+```
+
+### `json_to_msgpack(jsonString)`
+
+Converts a JSON string to MessagePack binary format.
+
+-   **Parameters:**
+    -   `jsonString` (string): A valid JSON string
+-   **Returns:** Binary MessagePack data as a string
+
+```ring
+json = '{"name": "Alice", "age": 30}'
+msgpack = json_to_msgpack(json)
+? len(msgpack)  # Binary data length
+```
+
+### `msgpack_to_json(msgpackData)`
+
+Converts MessagePack binary data back to a JSON string.
+
+-   **Parameters:**
+    -   `msgpackData` (string): MessagePack binary data
+-   **Returns:** A JSON string
+
+```ring
+json = '{"name": "Alice", "age": 30}'
+msgpack = json_to_msgpack(json)
+restored = msgpack_to_json(msgpack)
+? restored  # Output: {"name":"Alice","age":30}
+```
+
+### `json_to_yaml(jsonString)`
+
+Converts a JSON string to YAML format.
+
+-   **Parameters:**
+    -   `jsonString` (string): A valid JSON string
+-   **Returns:** A YAML string
+
+```ring
+json = '{"name": "Alice", "items": [1, 2, 3]}'
+yaml = json_to_yaml(json)
+? yaml
+```
+
+### `yaml_to_json(yamlData)`
+
+Converts YAML data to a JSON string.
+
+-   **Parameters:**
+    -   `yamlData` (string): YAML data
+-   **Returns:** A JSON string
+
+```ring
+yaml = "name: Alice
+age: 30"
+restored = yaml_to_json(yaml)
+? restored  # Output: {"name":"Alice","age":30}
+```
+
+### `bson_to_json(bsonData)`
+
+Converts a BSON binary document to a JSON string.
+
+-   **Parameters:**
+    -   `bsonData` (string): BSON binary data
+-   **Returns:** A JSON string
+
+```ring
+bson = '...'  # Raw BSON document bytes
+? bson_to_json(bson)
+```
+
 ### `json_ndjson_encode(ringList)`
 
 Encodes a Ring list of data structures as NDJSON (Newline Delimited JSON / JSON Lines).
@@ -631,6 +731,71 @@ jsonc = '{
     "value": 123
 }'
 ? json_strip_comments(jsonc)  # Output: {"name":"test","value":123}
+```
+
+### `json_decodec(jsoncString)`
+
+Decodes a JSONC string (JSON with comments) into a Ring list structure.
+
+-   **Parameters:**
+    -   `jsoncString` (string): JSON string with `//` or `/* */` comments
+-   **Returns:** Ring list structure
+
+```ring
+jsonc = '{
+    // User information
+    "name": "Alice",
+    /* Age in years */
+    "age": 30
+}'
+data = json_decodec(jsonc)
+? data[:name]  # Output: Alice
+```
+
+> **Note:** JSONC support allows comments only. Trailing commas are not supported.
+
+### `json_validc(jsoncString)`
+
+Checks whether a JSONC string with comments is valid.
+
+-   **Parameters:**
+    -   `jsoncString` (string): JSONC string to validate
+-   **Returns:** `1` if valid, `0` if invalid
+
+```ring
+? json_validc('{"a": 1 /* comment */}')  # Output: 1
+? json_validc('{"a": 1,}')               # Output: 0
+```
+
+### `json_minifyc(jsoncString)`
+
+Minifies a JSONC string.
+
+-   **Parameters:**
+    -   `jsoncString` (string): JSONC string
+-   **Returns:** Minified JSONC string
+
+```ring
+jsonc = '{
+    // Description
+    "a": 1 /* keep */,
+    "b": 2
+}'
+? json_minifyc(jsonc)  # Output: {"a":1,/* keep */"b":2}
+```
+
+> **Note:** Block comments are preserved. `//` line comments are removed because minification eliminates the line breaks that terminate them.
+
+### `json_prettifyc(jsoncString)`
+
+Prettifies a JSONC string while preserving comments.
+
+-   **Parameters:**
+    -   `jsoncString` (string): JSONC string
+-   **Returns:** Prettified JSONC string
+
+```ring
+? json_prettifyc('{"a":1,/* keep */"b":2}')
 ```
 
 ### `base64_encode(data)`

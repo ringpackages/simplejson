@@ -4,14 +4,18 @@
 #endif
 
 #include "glaze/base64/base64.hpp"
+#include "glaze/bson.hpp"
 #include "glaze/cbor.hpp"
 #include "glaze/csv.hpp"
 #include "glaze/glaze.hpp"
 #include "glaze/json/jmespath.hpp"
 #include "glaze/json/ndjson.hpp"
 #include "glaze/json/patch.hpp"
+#include "glaze/jsonb.hpp"
+#include "glaze/msgpack.hpp"
 #include "glaze/toml.hpp"
 #include "glaze/version.hpp"
+#include "glaze/yaml.hpp"
 
 extern "C"
 {
@@ -293,8 +297,8 @@ RING_FUNC(ring_json_encode)
 RING_FUNC(ring_json_version)
 {
 	const std::string version = std::to_string(static_cast<unsigned>(glz::version.major)) + "." +
-	                            std::to_string(static_cast<unsigned>(glz::version.minor)) + "." +
-	                            std::to_string(static_cast<unsigned>(glz::version.patch));
+								std::to_string(static_cast<unsigned>(glz::version.minor)) + "." +
+								std::to_string(static_cast<unsigned>(glz::version.patch));
 	RING_API_RETSTRING(version.c_str());
 }
 
@@ -379,8 +383,7 @@ RING_FUNC(ring_json_valid)
 	const char *cJsonString = RING_API_GETSTRING(1);
 	std::string_view jsonView(cJsonString);
 
-	glz::generic temp;
-	auto ec = glz::read_json(temp, jsonView);
+	auto ec = glz::validate_json(jsonView);
 
 	RING_API_RETNUMBER(ec ? 0.0 : 1.0);
 }
@@ -1124,6 +1127,257 @@ RING_FUNC(ring_cbor_to_json)
 }
 
 // ============================================================================
+// JSONB (SQLite Binary JSON)
+// ============================================================================
+
+RING_FUNC(ring_json_to_jsonb)
+{
+	if (RING_API_PARACOUNT != 1)
+	{
+		RING_API_ERROR(RING_API_MISS1PARA);
+		return;
+	}
+
+	if (!RING_API_ISSTRING(1))
+	{
+		RING_API_ERROR(RING_API_BADPARATYPE);
+		return;
+	}
+
+	const char *cJsonString = RING_API_GETSTRING(1);
+	std::string_view jsonView(cJsonString);
+
+	glz::generic jsonRoot;
+	auto ec = glz::read_json(jsonRoot, jsonView);
+	if (ec)
+	{
+		RING_API_ERROR("Invalid JSON input.");
+		return;
+	}
+
+	std::string jsonbData;
+	auto ec2 = glz::write_jsonb(jsonRoot, jsonbData);
+	if (ec2)
+	{
+		RING_API_ERROR("Failed to convert to JSONB.");
+		return;
+	}
+
+	RING_API_RETSTRING2(jsonbData.c_str(), jsonbData.size());
+}
+
+RING_FUNC(ring_jsonb_to_json)
+{
+	if (RING_API_PARACOUNT != 1)
+	{
+		RING_API_ERROR(RING_API_MISS1PARA);
+		return;
+	}
+
+	if (!RING_API_ISSTRING(1))
+	{
+		RING_API_ERROR(RING_API_BADPARATYPE);
+		return;
+	}
+
+	const char *cJsonbData = RING_API_GETSTRING(1);
+	int nSize = RING_API_GETSTRINGSIZE(1);
+
+	std::string jsonString;
+	auto ec = glz::jsonb_to_json(std::string_view(cJsonbData, static_cast<size_t>(nSize)), jsonString);
+	if (ec)
+	{
+		RING_API_ERROR("Invalid JSONB input.");
+		return;
+	}
+
+	RING_API_RETSTRING(jsonString.c_str());
+}
+
+// ============================================================================
+// MessagePack
+// ============================================================================
+
+RING_FUNC(ring_json_to_msgpack)
+{
+	if (RING_API_PARACOUNT != 1)
+	{
+		RING_API_ERROR(RING_API_MISS1PARA);
+		return;
+	}
+
+	if (!RING_API_ISSTRING(1))
+	{
+		RING_API_ERROR(RING_API_BADPARATYPE);
+		return;
+	}
+
+	const char *cJsonString = RING_API_GETSTRING(1);
+	std::string_view jsonView(cJsonString);
+
+	glz::generic jsonRoot;
+	auto ec = glz::read_json(jsonRoot, jsonView);
+	if (ec)
+	{
+		RING_API_ERROR("Invalid JSON input.");
+		return;
+	}
+
+	std::string msgpackData;
+	auto ec2 = glz::write_msgpack(jsonRoot, msgpackData);
+	if (ec2)
+	{
+		RING_API_ERROR("Failed to convert to MessagePack.");
+		return;
+	}
+
+	RING_API_RETSTRING2(msgpackData.c_str(), msgpackData.size());
+}
+
+RING_FUNC(ring_msgpack_to_json)
+{
+	if (RING_API_PARACOUNT != 1)
+	{
+		RING_API_ERROR(RING_API_MISS1PARA);
+		return;
+	}
+
+	if (!RING_API_ISSTRING(1))
+	{
+		RING_API_ERROR(RING_API_BADPARATYPE);
+		return;
+	}
+
+	const char *cMsgpackData = RING_API_GETSTRING(1);
+	int nSize = RING_API_GETSTRINGSIZE(1);
+
+	glz::generic jsonRoot;
+	auto ec = glz::read_msgpack(jsonRoot, std::string_view(cMsgpackData, static_cast<size_t>(nSize)));
+	if (ec)
+	{
+		RING_API_ERROR("Invalid MessagePack input.");
+		return;
+	}
+
+	std::string jsonString;
+	auto ec2 = glz::write_json(jsonRoot, jsonString);
+	if (ec2)
+	{
+		RING_API_ERROR("Failed to convert to JSON.");
+		return;
+	}
+
+	RING_API_RETSTRING(jsonString.c_str());
+}
+
+// ============================================================================
+// YAML
+// ============================================================================
+
+RING_FUNC(ring_json_to_yaml)
+{
+	if (RING_API_PARACOUNT != 1)
+	{
+		RING_API_ERROR(RING_API_MISS1PARA);
+		return;
+	}
+
+	if (!RING_API_ISSTRING(1))
+	{
+		RING_API_ERROR(RING_API_BADPARATYPE);
+		return;
+	}
+
+	const char *cJsonString = RING_API_GETSTRING(1);
+	std::string_view jsonView(cJsonString);
+
+	glz::generic jsonRoot;
+	auto ec = glz::read_json(jsonRoot, jsonView);
+	if (ec)
+	{
+		RING_API_ERROR("Invalid JSON input.");
+		return;
+	}
+
+	std::string yamlData;
+	auto ec2 = glz::write_yaml(jsonRoot, yamlData);
+	if (ec2)
+	{
+		RING_API_ERROR("Failed to convert to YAML.");
+		return;
+	}
+
+	RING_API_RETSTRING(yamlData.c_str());
+}
+
+RING_FUNC(ring_yaml_to_json)
+{
+	if (RING_API_PARACOUNT != 1)
+	{
+		RING_API_ERROR(RING_API_MISS1PARA);
+		return;
+	}
+
+	if (!RING_API_ISSTRING(1))
+	{
+		RING_API_ERROR(RING_API_BADPARATYPE);
+		return;
+	}
+
+	const char *cYamlData = RING_API_GETSTRING(1);
+	int nSize = RING_API_GETSTRINGSIZE(1);
+
+	glz::generic jsonRoot;
+	auto ec = glz::read_yaml(jsonRoot, std::string_view(cYamlData, static_cast<size_t>(nSize)));
+	if (ec)
+	{
+		RING_API_ERROR("Invalid YAML input.");
+		return;
+	}
+
+	std::string jsonString;
+	auto ec2 = glz::write_json(jsonRoot, jsonString);
+	if (ec2)
+	{
+		RING_API_ERROR("Failed to convert to JSON.");
+		return;
+	}
+
+	RING_API_RETSTRING(jsonString.c_str());
+}
+
+// ============================================================================
+// BSON
+// ============================================================================
+
+RING_FUNC(ring_bson_to_json)
+{
+	if (RING_API_PARACOUNT != 1)
+	{
+		RING_API_ERROR(RING_API_MISS1PARA);
+		return;
+	}
+
+	if (!RING_API_ISSTRING(1))
+	{
+		RING_API_ERROR(RING_API_BADPARATYPE);
+		return;
+	}
+
+	const char *cBsonData = RING_API_GETSTRING(1);
+	int nSize = RING_API_GETSTRINGSIZE(1);
+
+	auto result = glz::bson_to_json(std::string_view(cBsonData, static_cast<size_t>(nSize)));
+	if (!result)
+	{
+		RING_API_ERROR("Invalid BSON input.");
+		return;
+	}
+
+	RING_API_RETSTRING(result->c_str());
+}
+
+// ============================================================================
 // NDJSON (Newline Delimited JSON / JSON Lines)
 // ============================================================================
 
@@ -1581,6 +1835,127 @@ RING_FUNC(ring_json_strip_comments)
 	RING_API_RETSTRING(result.c_str());
 }
 
+RING_FUNC(ring_json_decodec)
+{
+	if (RING_API_PARACOUNT != 1)
+	{
+		RING_API_ERROR(RING_API_MISS1PARA);
+		return;
+	}
+
+	if (!RING_API_ISSTRING(1))
+	{
+		RING_API_ERROR(RING_API_BADPARATYPE);
+		return;
+	}
+
+	const char *cJsonString = RING_API_GETSTRING(1);
+	std::string_view jsonView(cJsonString);
+
+	glz::generic jsonRoot;
+	auto ec = glz::read_jsonc(jsonRoot, jsonView);
+
+	if (ec)
+	{
+		std::string errorMsg = "JSONC error: " + std::string(glz::format_error(ec, jsonView));
+		RING_API_ERROR(errorMsg.c_str());
+		return;
+	}
+
+	List *pTempList = RING_API_NEWLIST;
+	json_value_to_ring_item(RING_API_STATE, jsonRoot, pTempList);
+
+	if (ring_list_getsize(pTempList) == 1 && ring_list_islist(pTempList, 1))
+	{
+		List *pResultList = ring_list_getlist(pTempList, 1);
+		List *pFinalList = RING_API_NEWLIST;
+		ring_list_swaptwolists(pFinalList, pResultList);
+		RING_API_RETLISTBYREF(pFinalList);
+	}
+	else
+	{
+		RING_API_RETLISTBYREF(pTempList);
+	}
+}
+
+RING_FUNC(ring_json_validc)
+{
+	if (RING_API_PARACOUNT != 1)
+	{
+		RING_API_ERROR(RING_API_MISS1PARA);
+		return;
+	}
+
+	if (!RING_API_ISSTRING(1))
+	{
+		RING_API_ERROR(RING_API_BADPARATYPE);
+		return;
+	}
+
+	const char *cJsonString = RING_API_GETSTRING(1);
+	std::string_view jsonView(cJsonString);
+
+	auto ec = glz::validate_jsonc(jsonView);
+
+	RING_API_RETNUMBER(ec ? 0.0 : 1.0);
+}
+
+RING_FUNC(ring_json_minifyc)
+{
+	if (RING_API_PARACOUNT != 1)
+	{
+		RING_API_ERROR(RING_API_MISS1PARA);
+		return;
+	}
+
+	if (!RING_API_ISSTRING(1))
+	{
+		RING_API_ERROR(RING_API_BADPARATYPE);
+		return;
+	}
+
+	const char *cJsonString = RING_API_GETSTRING(1);
+	std::string input(cJsonString);
+	std::string result;
+
+	auto ec = glz::minify_jsonc(input, result);
+	if (ec)
+	{
+		RING_API_ERROR("Failed to minify JSONC.");
+		return;
+	}
+
+	RING_API_RETSTRING(result.c_str());
+}
+
+RING_FUNC(ring_json_prettifyc)
+{
+	if (RING_API_PARACOUNT != 1)
+	{
+		RING_API_ERROR(RING_API_MISS1PARA);
+		return;
+	}
+
+	if (!RING_API_ISSTRING(1))
+	{
+		RING_API_ERROR(RING_API_BADPARATYPE);
+		return;
+	}
+
+	const char *cJsonString = RING_API_GETSTRING(1);
+	std::string input(cJsonString);
+	std::string result;
+
+	auto ec = glz::prettify_jsonc(input, result);
+	if (ec)
+	{
+		RING_API_ERROR("Failed to prettify JSONC.");
+		return;
+	}
+
+	RING_API_RETSTRING(result.c_str());
+}
+
 // ============================================================================
 // JSON Query (simplified path-based query)
 // ============================================================================
@@ -1985,6 +2360,7 @@ RING_FUNC(ring_json_to_toml)
 RING_LIBINIT
 {
 	RING_API_REGISTER("json_decode", ring_json_decode);
+	RING_API_REGISTER("json_decodec", ring_json_decodec);
 	RING_API_REGISTER("json_encode", ring_json_encode);
 	RING_API_REGISTER("json_version", ring_json_version);
 	RING_API_REGISTER("json_true", ring_json_true);
@@ -1993,8 +2369,11 @@ RING_LIBINIT
 	RING_API_REGISTER("json_is_false", ring_json_is_false);
 	RING_API_REGISTER("json_tobool", ring_json_tobool);
 	RING_API_REGISTER("json_valid", ring_json_valid);
+	RING_API_REGISTER("json_validc", ring_json_validc);
 	RING_API_REGISTER("json_minify", ring_json_minify);
 	RING_API_REGISTER("json_prettify", ring_json_prettify);
+	RING_API_REGISTER("json_minifyc", ring_json_minifyc);
+	RING_API_REGISTER("json_prettifyc", ring_json_prettifyc);
 	RING_API_REGISTER("json_pointer", ring_json_pointer);
 	RING_API_REGISTER("json_type", ring_json_type);
 	RING_API_REGISTER("json_keys", ring_json_keys);
@@ -2010,6 +2389,13 @@ RING_LIBINIT
 	RING_API_REGISTER("json_merge_diff", ring_json_merge_diff);
 	RING_API_REGISTER("json_to_cbor", ring_json_to_cbor);
 	RING_API_REGISTER("cbor_to_json", ring_cbor_to_json);
+	RING_API_REGISTER("json_to_jsonb", ring_json_to_jsonb);
+	RING_API_REGISTER("jsonb_to_json", ring_jsonb_to_json);
+	RING_API_REGISTER("json_to_msgpack", ring_json_to_msgpack);
+	RING_API_REGISTER("msgpack_to_json", ring_msgpack_to_json);
+	RING_API_REGISTER("json_to_yaml", ring_json_to_yaml);
+	RING_API_REGISTER("yaml_to_json", ring_yaml_to_json);
+	RING_API_REGISTER("bson_to_json", ring_bson_to_json);
 	RING_API_REGISTER("json_ndjson_encode", ring_json_ndjson_encode);
 	RING_API_REGISTER("json_ndjson_decode", ring_json_ndjson_decode);
 	RING_API_REGISTER("json_equal", ring_json_equal);

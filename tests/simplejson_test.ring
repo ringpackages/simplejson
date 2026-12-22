@@ -158,6 +158,10 @@ class SimpleJSONTest
 		? "Binary Formats:"
 		run("json_to_beve / beve_to_json", :testBeve)
 		run("json_to_cbor / cbor_to_json", :testCbor)
+		run("json_to_jsonb / jsonb_to_json", :testJsonb)
+		run("json_to_msgpack / msgpack_to_json", :testMsgpack)
+		run("json_to_yaml / yaml_to_json", :testYaml)
+		run("bson_to_json", :testBsonToJson)
 		? ""
 
 		? "JSON Patch (RFC 6902):"
@@ -182,6 +186,10 @@ class SimpleJSONTest
 
 		? "Comments (JSONC):"
 		run("json_strip_comments", :testJsonStripComments)
+		run("json_decodec", :testJsonDecodec)
+		run("json_validc", :testJsonValidc)
+		run("json_minifyc", :testJsonMinifyc)
+		run("json_prettifyc", :testJsonPrettifyc)
 		? ""
 
 		? "CSV Support:"
@@ -236,6 +244,7 @@ class SimpleJSONTest
 		assertEqual(json_valid('{"a":1}'), 1, "valid JSON")
 		assertEqual(json_valid('{invalid}'), 0, "invalid JSON")
 		assertEqual(json_valid('[1,2,3]'), 1, "valid array")
+		assertEqual(json_valid('{"a":1 /* comment */}'), 0, "JSON rejects comments")
 
 	func testJsonMinify
 		result = json_minify('{  "a" :  1  }')
@@ -323,6 +332,33 @@ class SimpleJSONTest
 		restored = cbor_to_json(cbor)
 		assert(substr(restored, '"test"') > 0, "restored should contain test")
 
+	func testJsonb
+		json = '{"name":"Alice","count":42,"active":true,"items":[1,2,3]}'
+		jsonb = json_to_jsonb(json)
+		assert(len(jsonb) > 0, "jsonb should not be empty")
+		restored = jsonb_to_json(jsonb)
+		assertEqual(json_equal(json, restored), 1, "JSONB round-trip")
+
+	func testMsgpack
+		json = '{"name":"Alice","count":42,"active":true,"items":[1,2,3]}'
+		msgpack = json_to_msgpack(json)
+		assert(len(msgpack) > 0, "msgpack should not be empty")
+		restored = msgpack_to_json(msgpack)
+		assertEqual(json_equal(json, restored), 1, "MessagePack round-trip")
+
+	func testYaml
+		json = '{"name":"Alice","count":42,"active":true,"items":[1,2,3]}'
+		yaml = json_to_yaml(json)
+		assert(substr(yaml, "name: Alice") > 0, "yaml should contain name")
+		restored = yaml_to_json(yaml)
+		assertEqual(json_equal(json, restored), 1, "YAML round-trip")
+
+	func testBsonToJson
+		bson = base64_decode("GwAAAAJuYW1lAAUAAABUZXN0ABBhAAEAAAAA")
+		result = bson_to_json(bson)
+		assert(substr(result, '"name":"Test"') > 0, "should contain name")
+		assert(substr(result, '"a":1') > 0, "should contain a")
+
 	func testJsonPatch
 		doc = '{"name":"John"}'
 		ops = '[{"op":"replace","path":"/name","value":"Jane"}]'
@@ -369,6 +405,28 @@ class SimpleJSONTest
 		jsonc = '{"a":1 /* comment */}'
 		result = json_strip_comments(jsonc)
 		assertEqual(result, '{"a":1}', "strip comments")
+
+	func testJsonDecodec
+		jsonc = '{' + nl + '  // line comment' + nl + '  "name": "Alice", /* block */' + nl + '  "value": 42' + nl + '}'
+		data = json_decodec(jsonc)
+		assertEqual(data[:name], "Alice", "name field")
+		assertEqual(data[:value], 42, "value field")
+
+	func testJsonValidc
+		jsonc = '{' + nl + '  // line comment' + nl + '  "a": 1 /* block */' + nl + '}'
+		assertEqual(json_validc(jsonc), 1, "valid JSONC")
+		assertEqual(json_validc('{"a":1,}'), 0, "trailing comma is invalid")
+
+	func testJsonMinifyc
+		jsonc = '{' + nl + '  "a": 1, /* keep */' + nl + '  "b": 2' + nl + '}'
+		assertEqual(json_minifyc(jsonc), '{"a":1,/* keep */"b":2}', "minify JSONC")
+		lineComment = '{' + nl + '  // drop' + nl + '  "a": 1' + nl + '}'
+		assertEqual(json_minifyc(lineComment), '{"a":1}', "minify JSONC drops line comments")
+
+	func testJsonPrettifyc
+		result = json_prettifyc('{"a":1,/* keep */"b":2}')
+		assert(substr(result, nl) > 0, "should contain newlines")
+		assert(substr(result, "/* keep */") > 0, "should preserve comments")
 
 	func testCsvToJson
 		csv = "name,age" + nl + "Alice,30" + nl
