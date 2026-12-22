@@ -24,7 +24,7 @@ extern "C"
 #include <sstream>
 #include <string>
 
-static constexpr const char *GLAZE_VERSION_STRING = "7.0.1";
+static constexpr const char *GLAZE_VERSION_STRING = "9.1.0";
 
 #define IS_JSON_EMPTY_OBJECT(pList)                                                                                    \
 	(ring_list_getsize(pList) == 1 && ring_list_isstring(pList, 1) &&                                                  \
