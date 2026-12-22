@@ -140,6 +140,23 @@ target_compile_options(ring_simplejson PRIVATE
     >
 )
 
+option(RING_SIMPLEJSON_ENABLE_LTO "Enable LTO for Release builds" ON)
+
+if(RING_SIMPLEJSON_ENABLE_LTO)
+    include(CheckIPOSupported)
+    check_ipo_supported(
+        RESULT _ring_simplejson_ipo_supported
+        OUTPUT _ring_simplejson_ipo_output
+        LANGUAGES CXX
+    )
+    if(_ring_simplejson_ipo_supported)
+        set_property(TARGET ring_simplejson PROPERTY INTERPROCEDURAL_OPTIMIZATION_RELEASE TRUE)
+        message(STATUS "LTO enabled for Release builds")
+    else()
+        message(STATUS "LTO disabled: ${_ring_simplejson_ipo_output}")
+    endif()
+endif()
+
 # Set target properties for output name and prefix
 if(CMAKE_SYSTEM_NAME STREQUAL "Windows")
 	set_target_properties(ring_simplejson PROPERTIES
