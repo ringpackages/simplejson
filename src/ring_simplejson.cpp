@@ -24,10 +24,13 @@ extern "C"
 }
 
 #include <algorithm>
+#include <cerrno>
 #include <cmath>
+#include <cstdlib>
 #include <fstream>
 #include <sstream>
 #include <string>
+#include <string_view>
 
 #define IS_JSON_EMPTY_OBJECT(pList)                                                                                    \
 	(ring_list_getsize(pList) == 1 && ring_list_isstring(pList, 1) &&                                                  \
@@ -2059,6 +2062,86 @@ RING_FUNC(ring_json_query)
 // CSV Support
 // ============================================================================
 
+static bool parse_csv_row(std::string_view input, size_t &pos, std::vector<std::string> &row)
+{
+	row.clear();
+	if (pos >= input.size())
+	{
+		return false;
+	}
+
+	while (true)
+	{
+		std::string cell;
+		if (pos < input.size() && input[pos] == '"')
+		{
+			++pos;
+			bool closed = false;
+			while (pos < input.size())
+			{
+				if (input[pos] == '"')
+				{
+					if (pos + 1 < input.size() && input[pos + 1] == '"')
+					{
+						cell.push_back('"');
+						pos += 2;
+						continue;
+					}
+					++pos;
+					closed = true;
+					break;
+				}
+				size_t start = pos;
+				while (pos < input.size() && input[pos] != '"')
+				{
+					++pos;
+				}
+				cell.append(input.data() + start, pos - start);
+			}
+			if (closed)
+			{
+				while (pos < input.size() && input[pos] != ',' && input[pos] != '\n' && input[pos] != '\r')
+				{
+					cell.push_back(input[pos]);
+					++pos;
+				}
+			}
+		}
+		else
+		{
+			size_t start = pos;
+			while (pos < input.size() && input[pos] != ',' && input[pos] != '\n' && input[pos] != '\r')
+			{
+				++pos;
+			}
+			cell.assign(input.data() + start, pos - start);
+		}
+
+		row.push_back(std::move(cell));
+
+		if (pos < input.size() && input[pos] == ',')
+		{
+			++pos;
+			continue;
+		}
+
+		if (pos < input.size() && input[pos] == '\r')
+		{
+			++pos;
+			if (pos < input.size() && input[pos] == '\n')
+			{
+				++pos;
+			}
+		}
+		else if (pos < input.size() && input[pos] == '\n')
+		{
+			++pos;
+		}
+		break;
+	}
+	return true;
+}
+
 RING_FUNC(ring_csv_to_json)
 {
 	if (RING_API_PARACOUNT != 1)
@@ -2074,79 +2157,54 @@ RING_FUNC(ring_csv_to_json)
 	}
 
 	const char *cCsvString = RING_API_GETSTRING(1);
-	std::string csvInput(cCsvString);
+	std::string_view csvInput(cCsvString, RING_API_GETSTRINGSIZE(1));
 
-	// Parse CSV into vector of vectors (rows of values)
-	std::vector<std::vector<std::string>> rows;
-	std::istringstream stream(csvInput);
-	std::string line;
-
-	while (std::getline(stream, line))
+	size_t pos = 0;
+	std::vector<std::string> headers;
+	do
 	{
-		if (line.empty())
-			continue;
-
-		std::vector<std::string> row;
-		std::string cell;
-		bool inQuotes = false;
-
-		for (size_t i = 0; i < line.size(); ++i)
+		if (!parse_csv_row(csvInput, pos, headers))
 		{
-			char c = line[i];
-			if (c == '"')
-			{
-				inQuotes = !inQuotes;
-			}
-			else if (c == ',' && !inQuotes)
-			{
-				row.push_back(cell);
-				cell.clear();
-			}
-			else
-			{
-				cell += c;
-			}
+			RING_API_RETSTRING("[]");
+			return;
 		}
-		row.push_back(cell);
-		rows.push_back(row);
-	}
-
-	if (rows.empty())
-	{
-		RING_API_RETSTRING("[]");
-		return;
-	}
-
-	// First row is headers
-	std::vector<std::string> headers = rows[0];
+	} while (headers.size() == 1 && headers[0].empty());
 
 	// Build JSON array of objects
 	glz::generic::array_t jsonArray;
+	std::vector<std::string> row;
 
-	for (size_t i = 1; i < rows.size(); ++i)
+	while (parse_csv_row(csvInput, pos, row))
 	{
-		glz::generic::object_t obj;
-		for (size_t j = 0; j < headers.size() && j < rows[i].size(); ++j)
+		if (row.size() == 1 && row[0].empty())
 		{
-			const std::string &val = rows[i][j];
+			continue;
+		}
+
+		glz::generic::object_t obj;
+		for (size_t j = 0; j < headers.size() && j < row.size(); ++j)
+		{
+			std::string &val = row[j];
 			glz::generic cellValue;
 
-			try
+			if (!val.empty())
 			{
-				size_t pos;
-				double num = std::stod(val, &pos);
-				if (pos == val.size())
+				char *end = nullptr;
+				errno = 0;
+				double num = std::strtod(val.c_str(), &end);
+				size_t parsed = static_cast<size_t>(end - val.c_str());
+				if (parsed == val.size() && errno != ERANGE)
 				{
 					cellValue.data = num;
 				}
 				else
 				{
-					cellValue.data = val;
+					cellValue.data = std::move(val);
 				}
 			}
-			catch (...)
+			else
 			{
-				cellValue.data = val;
+				cellValue.data = std::move(val);
 			}
 			obj[headers[j]] = std::move(cellValue);
 		}

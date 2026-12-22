@@ -829,6 +829,7 @@ Converts a CSV string to a JSON array of objects.
 -   **Parameters:**
     -   `csvString` (string): CSV data with header row
 -   **Returns:** JSON array where each row is an object
+-   **Notes:** Quoted fields support commas, escaped quotes (`""`), and embedded newlines.
 
 ```ring
 csv = "name,age,city

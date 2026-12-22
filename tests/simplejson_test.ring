@@ -194,6 +194,8 @@ class SimpleJSONTest
 
 		? "CSV Support:"
 		run("csv_to_json", :testCsvToJson)
+		run("csv_to_json escaped quotes", :testCsvEscapedQuotes)
+		run("csv_to_json quoted newlines", :testCsvQuotedNewline)
 		run("json_to_csv", :testJsonToCsv)
 		? ""
 
@@ -432,6 +434,21 @@ class SimpleJSONTest
 		csv = "name,age" + nl + "Alice,30" + nl
 		result = csv_to_json(csv)
 		assert(substr(result, '"Alice"') > 0, "should contain Alice")
+
+	func testCsvEscapedQuotes
+		csv = "name,note" + nl + 'Alice,"He said ""hi"""' + nl + 'Bob,"Hello, world"' + nl
+		result = csv_to_json(csv)
+		data = json_decode(result)
+		assertEqual(data[1][:name], "Alice", "name parsed")
+		assertEqual(data[1][:note], 'He said "hi"', "escaped quotes preserved")
+		assertEqual(data[2][:note], "Hello, world", "quoted comma preserved")
+
+	func testCsvQuotedNewline
+		csv = "name,note" + nl + 'Alice,"line1' + nl + 'line2"' + nl
+		result = csv_to_json(csv)
+		data = json_decode(result)
+		assertEqual(len(data), 1, "one data row")
+		assertEqual(data[1][:note], "line1" + nl + "line2", "quoted newline preserved")
 
 	func testJsonToCsv
 		json = '[{"name":"Alice","age":30}]'
